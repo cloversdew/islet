@@ -14,9 +14,6 @@
             <GradientStop Color="#FFFF5E8B" Offset="1"/>
         </LinearGradientBrush>
 
-        <SolidColorBrush x:Key="AccentBrush" Color="#FFFF7A9C"/>
-        <SolidColorBrush x:Key="DimTextBrush" Color="#99FFFFFF"/>
-
         <Style x:Key="Bar" TargetType="Rectangle">
             <Setter Property="Width" Value="3"/>
             <Setter Property="Height" Value="14"/>
@@ -64,22 +61,6 @@
             <Setter Property="Height" Value="22"/>
             <Setter Property="Margin" Value="0"/>
         </Style>
-
-        <Style x:Key="CityBoxStyle" TargetType="TextBox">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="CaretBrush" Value="White"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border CornerRadius="8" Background="#1FFFFFFF" Padding="8,0">
-                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <Grid>
@@ -89,13 +70,8 @@
               MouseEnter="OnIslandEnter"
               MouseLeave="OnIslandLeave"
               MouseLeftButtonUp="OnIslandClick"
+              MouseRightButtonUp="OnIslandRightClick"
               MouseWheel="OnIslandWheel">
-
-            <Grid.ContextMenu>
-                <ContextMenu Opened="OnMenuOpened">
-                    <MenuItem Header="Quit Islet" Click="OnQuit"/>
-                </ContextMenu>
-            </Grid.ContextMenu>
 
             <Path x:Name="Shape" Fill="Black"/>
 

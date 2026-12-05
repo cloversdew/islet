@@ -373,7 +373,12 @@ public partial class MainWindow
         RenderCalendar();
     }
 
-    private static bool UseFahrenheit => !RegionInfo.CurrentRegion.IsMetric;
+    private bool UseFahrenheit => _settings.Units switch
+    {
+        TemperatureUnits.Celsius => false,
+        TemperatureUnits.Fahrenheit => true,
+        _ => !RegionInfo.CurrentRegion.IsMetric,
+    };
 
     private async void RefreshWeather(bool force = false)
     {
@@ -396,14 +401,17 @@ public partial class MainWindow
         if (_weather is null) ShowWeatherStatus("Loading weather…");
         else RenderWeather();
 
-        bool cityChanged = false;
+        bool fahrenheit = UseFahrenheit;
+        bool outdated = false;
         try
         {
-            WeatherReport report = await WeatherService.GetReportAsync(place, UseFahrenheit);
-            cityChanged = !ReferenceEquals(place, _settings.Location);
-            if (!cityChanged)
+            WeatherReport report = await WeatherService.GetReportAsync(place, fahrenheit);
+            outdated = !ReferenceEquals(place, _settings.Location) || fahrenheit != UseFahrenheit;
+            if (!outdated)
             {
                 _weather = report;
+                _weatherPlace = place;
+                _weatherFahrenheit = fahrenheit;
                 RenderWeather();
             }
         }
@@ -416,7 +424,7 @@ public partial class MainWindow
             _weatherLoading = false;
         }
 
-        if (cityChanged) RefreshWeather(force: true);
+        if (outdated) RefreshWeather(force: true);
     }
 
     private void RenderWeather()

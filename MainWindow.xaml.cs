@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     };
 
     private readonly DispatcherTimer _collapseTimer;
+    private readonly DispatcherTimer _hoverOpenTimer;
     private readonly DispatcherTimer _progressTimer;
     private readonly MediaService _media;
 
@@ -78,6 +79,14 @@ public partial class MainWindow : Window
             if (!Island.IsMouseOver && !IsEditingCity) SetState(IslandState.Collapsed);
         };
 
+        _hoverOpenTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+        _hoverOpenTimer.Tick += (_, _) =>
+        {
+            _hoverOpenTimer.Stop();
+            if (_settings.OpenOnHover && Island.IsMouseOver && _state == IslandState.Hover)
+                SetState(IslandState.Expanded);
+        };
+
         InitializeTabs();
 
         _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -93,6 +102,7 @@ public partial class MainWindow : Window
         _media = new MediaService(Dispatcher);
         _media.Changed += OnMediaChanged;
         OnMediaChanged();
+        InitializeTray();
         Loaded += async (_, _) => await _media.StartAsync();
 
         string[] args = Environment.GetCommandLineArgs();
@@ -109,6 +119,10 @@ public partial class MainWindow : Window
             cycle.Tick += (_, _) => ShowTab((IslandTab)(((int)_tab + 1) % 3));
             cycle.Start();
         }
+        if (args.Contains("--settings"))
+            Loaded += (_, _) => ShowSettings();
+        if (args.Contains("--menu"))
+            Loaded += (_, _) => ShowMenu(new Point(Left + Width / 2 - 100, 30));
 
         Apply();
     }
@@ -250,10 +264,12 @@ public partial class MainWindow : Window
     {
         _collapseTimer.Stop();
         if (_state == IslandState.Collapsed) SetState(IslandState.Hover);
+        if (_settings.OpenOnHover && _state == IslandState.Hover) _hoverOpenTimer.Start();
     }
 
     private void OnIslandLeave(object sender, MouseEventArgs e)
     {
+        _hoverOpenTimer.Stop();
         if (_state == IslandState.Expanded)
             _collapseTimer.Start();
         else
@@ -271,19 +287,11 @@ public partial class MainWindow : Window
 
     private void OnNext(object sender, RoutedEventArgs e) => _media.Next();
 
-    private void OnMenuOpened(object sender, RoutedEventArgs e)
-    {
-        Activate();
-    }
-
-    private void OnQuit(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
-
     private void OnMediaChanged()
     {
         bool hasSession = _media.HasSession;
 
         CompactView.Visibility = hasSession ? Visibility.Visible : Visibility.Hidden;
-        ExpandedBars.Visibility = hasSession ? Visibility.Visible : Visibility.Hidden;
 
         TitleText.Text = !hasSession ? "Nothing playing"
             : string.IsNullOrWhiteSpace(_media.Title) ? "Unknown title"
@@ -307,15 +315,7 @@ public partial class MainWindow : Window
         PrevButton.IsEnabled = _media.CanPrevious;
         NextButton.IsEnabled = _media.CanNext;
 
-        if (_barsPlaying != _media.IsPlaying)
-        {
-            _barsPlaying = _media.IsPlaying;
-
-            if (_media.IsPlaying) _visualizer.Start();
-            else _visualizer.Stop();
-
-            _barTimer.Start();
-        }
+        UpdateVisualizer();
 
         UpdateProgress();
         UpdateProgressTimer();

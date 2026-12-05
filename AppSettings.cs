@@ -1,22 +1,33 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DynamicIsland;
+
+[JsonConverter(typeof(JsonStringEnumConverter<TemperatureUnits>))]
+public enum TemperatureUnits { Auto, Celsius, Fahrenheit }
 
 public sealed class AppSettings
 {
     public WeatherLocation? Location { get; set; }
 
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Islet",
-        "settings.json");
+    public TemperatureUnits Units { get; set; } = TemperatureUnits.Auto;
 
-    private static string OldFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "DynamicIsland",
-        "settings.json");
+    public bool OpenOnHover { get; set; }
+
+    public bool ShowVisualizer { get; set; } = true;
+
+    public event Action? Changed;
+
+    private static string Folder(string name) =>
+        Environment.GetEnvironmentVariable("ISLET_SETTINGS_DIR") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), name);
+
+    private static string FilePath => Path.Combine(Folder("Islet"), "settings.json");
+
+    private static string OldFilePath => Path.Combine(Folder("DynamicIsland"), "settings.json");
 
     public static AppSettings Load()
     {
@@ -48,5 +59,7 @@ public sealed class AppSettings
         catch
         {
         }
+
+        Changed?.Invoke();
     }
 }
