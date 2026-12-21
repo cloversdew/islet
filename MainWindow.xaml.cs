@@ -68,15 +68,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-
-        Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
-        Top = 0;
+        InitializeColors();
 
         _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (!Island.IsMouseOver && !IsEditingCity) SetState(IslandState.Collapsed);
+            if (!HostIsMouseOver && !IsEditingCity) SetState(IslandState.Collapsed);
         };
 
         _hoverOpenTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
@@ -103,6 +101,8 @@ public partial class MainWindow : Window
         _media.Changed += OnMediaChanged;
         OnMediaChanged();
         InitializeTray();
+        InitializeEclipse();
+        InitializeDashboard();
         Loaded += async (_, _) => await _media.StartAsync();
 
         string[] args = Environment.GetCommandLineArgs();
@@ -110,6 +110,11 @@ public partial class MainWindow : Window
             && Enum.TryParse(tabArg["--tab=".Length..], ignoreCase: true, out IslandTab startTab))
         {
             ShowTab(startTab, animate: false);
+        }
+        if (args.FirstOrDefault(a => a.StartsWith("--section=")) is { } sectionArg
+            && Enum.TryParse(sectionArg["--section=".Length..], ignoreCase: true, out EclipseSection startSection))
+        {
+            Eclipse.ShowSection(startSection);
         }
         if (args.Contains("--expanded"))
             SetState(IslandState.Expanded, animate: false);
@@ -134,6 +139,9 @@ public partial class MainWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         int style = GetWindowLong(_hwnd, GWL_EXSTYLE);
         SetWindowLong(_hwnd, GWL_EXSTYLE, style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+
+        HwndSource.FromHwnd(_hwnd)?.AddHook(_appBar.WndProc);
+        UpdateAppBar();
     }
 
     private void SetNoActivate(bool on)
@@ -146,9 +154,9 @@ public partial class MainWindow : Window
 
     private IslandSize SizeFor(IslandState state) => state switch
     {
-        IslandState.Expanded => ExpandedSizeFor(_tab),
-        IslandState.Hover => HoverSize,
-        _ => CollapsedSize,
+        IslandState.Expanded => IsDashboard ? DashboardSize : ExpandedSizeFor(_tab),
+        IslandState.Hover => IsDashboard ? new(_barWidth + 14, 34, 6, 12) : HoverSize,
+        _ => IsDashboard ? new(_barWidth, 30, 6, 10) : CollapsedSize,
     };
 
     private void SetState(IslandState state, bool animate = true)
@@ -160,7 +168,13 @@ public partial class MainWindow : Window
         _top.Target = size.Top;
         _bottom.Target = size.Bottom;
 
+        bool openEclipse = IsEclipse && state == IslandState.Expanded;
+        _eclipseOpen.Target = openEclipse ? 1 : 0;
+        Eclipse.IsOpen = openEclipse;
+        if (openEclipse && Height != EclipseView.OpenHeight) Height = EclipseView.OpenHeight;
+
         ExpandedView.IsHitTestVisible = state == IslandState.Expanded;
+        Dash.IsHitTestVisible = state == IslandState.Expanded;
         if (state == IslandState.Expanded) RefreshCurrentTab();
         else EndCityEdit();
         UpdateProgress();
@@ -177,7 +191,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private Spring[] Springs => _springs ??= new[] { _w, _h, _top, _bottom }.Concat(TabSprings).ToArray();
+    private Spring[] Springs => _springs ??= new[] { _w, _h, _top, _bottom, _eclipseOpen }.Concat(TabSprings).ToArray();
     private Spring[]? _springs;
 
     private void StartAnimating()
@@ -213,6 +227,12 @@ public partial class MainWindow : Window
 
     private void Apply()
     {
+        if (IsEclipse)
+        {
+            ApplyEclipse();
+            return;
+        }
+
         double w = Math.Max(_w.Value, 80);
         double h = Math.Max(_h.Value, 16);
         double top = Math.Clamp(_top.Value, 0, h / 2);
@@ -225,12 +245,27 @@ public partial class MainWindow : Window
         Shape.Data = notch;
         ContentHost.Clip = notch;
 
-        double p = Math.Clamp((h - HoverSize.H) / (MinExpandedHeight - HoverSize.H), 0, 1);
+        double fullHeight = IsDashboard ? DashboardSize.H : MinExpandedHeight;
+        double p = Math.Clamp((h - HoverSize.H) / (fullHeight - HoverSize.H), 0, 1);
+        double compactOpacity = Math.Clamp(1 - p * 4, 0, 1);
+        double expandedOpacity = Math.Clamp((p - 0.35) / 0.65, 0, 1);
+        double expandedScale = 0.92 + 0.08 * p;
 
-        CompactView.Opacity = Math.Clamp(1 - p * 4, 0, 1);
-        ExpandedView.Opacity = Math.Clamp((p - 0.35) / 0.65, 0, 1);
-        ExpandedScale.ScaleX = ExpandedScale.ScaleY = 0.92 + 0.08 * p;
-        Canvas.SetLeft(ExpandedView, (w - ExpandedWidth) / 2);
+        if (IsDashboard)
+        {
+            BarView.Opacity = compactOpacity;
+            PlaceBar();
+            Dash.Opacity = expandedOpacity;
+            DashScale.ScaleX = DashScale.ScaleY = expandedScale;
+            Canvas.SetLeft(Dash, (w - DashboardWidth) / 2);
+        }
+        else
+        {
+            CompactView.Opacity = compactOpacity;
+            ExpandedView.Opacity = expandedOpacity;
+            ExpandedScale.ScaleX = ExpandedScale.ScaleY = expandedScale;
+            Canvas.SetLeft(ExpandedView, (w - ExpandedWidth) / 2);
+        }
 
         ApplyTabs();
         ApplyPages();
@@ -291,7 +326,19 @@ public partial class MainWindow : Window
     {
         bool hasSession = _media.HasSession;
 
-        CompactView.Visibility = hasSession ? Visibility.Visible : Visibility.Hidden;
+        CompactView.Visibility = IsDashboard ? Visibility.Collapsed
+            : hasSession ? Visibility.Visible
+            : Visibility.Hidden;
+
+        if (IsDashboard)
+        {
+            Dash.SetMedia(_media);
+            SyncBarMusic();
+        }
+        else if (IsEclipse)
+        {
+            Eclipse.SetMedia(_media);
+        }
 
         TitleText.Text = !hasSession ? "Nothing playing"
             : string.IsNullOrWhiteSpace(_media.Title) ? "Unknown title"
@@ -322,7 +369,8 @@ public partial class MainWindow : Window
     }
 
     private void UpdateProgressTimer() =>
-        _progressTimer.IsEnabled = _state == IslandState.Expanded && _tab == IslandTab.Media && _media.IsPlaying;
+        _progressTimer.IsEnabled = _state == IslandState.Expanded && _media.IsPlaying
+            && (IsDashboard || IsEclipse || _tab == IslandTab.Media);
 
     private void UpdateProgress()
     {
@@ -330,6 +378,8 @@ public partial class MainWindow : Window
         if (duration <= TimeSpan.Zero)
         {
             ProgressRow.Visibility = Visibility.Hidden;
+            Dash.SetProgress(0, "", visible: false);
+            Eclipse.SetProgress(0, "", "", visible: false);
             return;
         }
 
@@ -341,6 +391,8 @@ public partial class MainWindow : Window
         ProgressLeft.Width = new GridLength(1 - fraction, GridUnitType.Star);
         ElapsedText.Text = FormatTime(position);
         RemainingText.Text = "-" + FormatTime(duration - position);
+        Dash.SetProgress(fraction, FormatTime(position) + " / " + FormatTime(duration), visible: true);
+        Eclipse.SetProgress(fraction, FormatTime(position), FormatTime(duration), visible: true);
     }
 
     private static string FormatTime(TimeSpan time) =>
@@ -374,7 +426,10 @@ public partial class MainWindow : Window
             double scale = RestingBarScale + (1 - RestingBarScale) * level;
             if (i < _compactBarScales.Length) _compactBarScales[i].ScaleY = scale;
             if (i < _expandedBarScales.Length) _expandedBarScales[i].ScaleY = scale;
+            if (i < _dashBarScales.Length) _dashBarScales[i].ScaleY = scale;
         }
+
+        if (IsEclipse && UpdateSpectrum()) moving = true;
 
         if (!moving && _barsPlaying != true) _barTimer.Stop();
     }

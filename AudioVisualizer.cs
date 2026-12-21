@@ -12,6 +12,7 @@ namespace DynamicIsland;
 public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
 {
     public const int BandCount = 4;
+    public const int SpectrumCount = 12;
 
     private const int FftBits = 10;
     private const int FftSize = 1 << FftBits;
@@ -22,6 +23,7 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
     private const double Emphasis = 1.2;
 
     private static readonly double[] BandEdgesHz = { 50, 200, 800, 3200, 12000 };
+    private static readonly double[] SpectrumEdgesHz = BuildEdges(60, 12000, SpectrumCount);
 
     private readonly Dispatcher _ui;
     private readonly MMDeviceEnumerator _devices = new();
@@ -29,6 +31,8 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
     private readonly float[] _window = new float[FftSize];
     private readonly double[] _peakDb = new double[BandCount];
     private readonly float[] _levels = new float[BandCount];
+    private readonly double[] _spectrumPeakDb = new double[SpectrumCount];
+    private readonly float[] _spectrum = new float[SpectrumCount];
     private long _lastAnalysis;
     private int _fftPosition;
     private WasapiLoopbackCapture? _capture;
@@ -62,6 +66,21 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
             levels[i] = fresh ? Volatile.Read(ref _levels[i]) : 0;
     }
 
+    public void ReadSpectrum(Span<float> levels)
+    {
+        bool fresh = Environment.TickCount64 - Interlocked.Read(ref _lastAnalysis) < 150;
+        for (int i = 0; i < SpectrumCount && i < levels.Length; i++)
+            levels[i] = fresh ? Volatile.Read(ref _spectrum[i]) : 0;
+    }
+
+    private static double[] BuildEdges(double low, double high, int bands)
+    {
+        var edges = new double[bands + 1];
+        for (int i = 0; i <= bands; i++)
+            edges[i] = low * Math.Pow(high / low, (double)i / bands);
+        return edges;
+    }
+
     public void Dispose()
     {
         Stop();
@@ -80,6 +99,7 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
 
             _fftPosition = 0;
             Array.Fill(_peakDb, PeakFloorDb);
+            Array.Fill(_spectrumPeakDb, PeakFloorDb);
 
             capture.StartRecording();
             _capture = capture;
@@ -101,6 +121,7 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
         try { capture.Dispose(); } catch { }
 
         Array.Clear(_levels);
+        Array.Clear(_spectrum);
     }
 
     private void OnStopped(object? sender, StoppedEventArgs e) => _ui.InvokeAsync(async () =>
@@ -147,10 +168,19 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
     {
         FastFourierTransform.FFT(true, FftBits, _fft);
 
-        for (int band = 0; band < BandCount; band++)
+        Measure(sampleRate, BandEdgesHz, _peakDb, _levels);
+        Measure(sampleRate, SpectrumEdgesHz, _spectrumPeakDb, _spectrum);
+
+        Interlocked.Exchange(ref _lastAnalysis, Environment.TickCount64);
+    }
+
+    private void Measure(int sampleRate, double[] edgesHz, double[] peakDb, float[] levels)
+    {
+        for (int band = 0; band < levels.Length; band++)
         {
-            int low = Math.Max(1, (int)(BandEdgesHz[band] * FftSize / sampleRate));
-            int high = Math.Min(FftSize / 2 - 1, (int)(BandEdgesHz[band + 1] * FftSize / sampleRate));
+            int low = Math.Max(1, (int)(edgesHz[band] * FftSize / sampleRate));
+            int high = Math.Min(FftSize / 2 - 1, (int)(edgesHz[band + 1] * FftSize / sampleRate));
+            if (high < low) high = low;
 
             float power = 0;
             for (int bin = low; bin <= high; bin++)
@@ -160,14 +190,12 @@ public sealed class AudioVisualizer : IMMNotificationClient, IDisposable
             }
 
             double db = 10 * Math.Log10(power + 1e-20);
-            double peak = Math.Max(Math.Max(db, _peakDb[band] - PeakDecayDb), PeakFloorDb);
-            _peakDb[band] = peak;
+            double peak = Math.Max(Math.Max(db, peakDb[band] - PeakDecayDb), PeakFloorDb);
+            peakDb[band] = peak;
 
             double level = Math.Clamp((db - (peak - WindowDb)) / WindowDb, 0, 1);
-            Volatile.Write(ref _levels[band], (float)Math.Pow(level, Emphasis));
+            Volatile.Write(ref levels[band], (float)Math.Pow(level, Emphasis));
         }
-
-        Interlocked.Exchange(ref _lastAnalysis, Environment.TickCount64);
     }
 
     public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId)

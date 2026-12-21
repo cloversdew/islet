@@ -1,14 +1,38 @@
 <Window x:Class="DynamicIsland.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DynamicIsland"
         Title="Islet settings"
-        Width="430" SizeToContent="Height"
+        Width="836" SizeToContent="Height"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="#FF0E0E10" Foreground="White"
         FontFamily="Segoe UI" FontSize="13"
         Icon="islet.ico" UseLayoutRounding="True">
 
     <Window.Resources>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="MinWidth" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="0,4">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border CornerRadius="3" Margin="2,0" Background="#40FFFFFF"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -143,115 +167,262 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="Swatch" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bg" CornerRadius="9" Padding="8,7" Background="Transparent">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="30" Height="20" CornerRadius="6"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="#40FFFFFF" BorderThickness="1"/>
+                                <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#14FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#2BFFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Chip" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="8" Padding="9,5" Background="#14FFFFFF">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="10" Height="10" Margin="0,0,7,0" VerticalAlignment="Center"
+                                         Fill="{TemplateBinding Background}"
+                                         Stroke="{TemplateBinding BorderBrush}" StrokeThickness="2"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#2BFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#47FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel Margin="22,18,22,24">
         <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Margin="4,0,0,0"/>
 
-        <TextBlock Text="General" Style="{StaticResource SectionTitle}"/>
-        <Border Style="{StaticResource Card}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
             <StackPanel>
-                <Grid Margin="0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Start with Windows"/>
-                        <TextBlock x:Name="StartupNote" Text="Open Islet when you sign in"
-                                   Style="{StaticResource RowNote}"/>
-                    </StackPanel>
-                    <CheckBox x:Name="StartupToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                              Checked="OnStartupToggle" Unchecked="OnStartupToggle"/>
-                </Grid>
-
-                <Border Style="{StaticResource Divider}"/>
-
-                <Grid Margin="0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Open on hover"/>
-                        <TextBlock Text="Rest the mouse on the island to open it"
-                                   Style="{StaticResource RowNote}"/>
-                    </StackPanel>
-                    <CheckBox x:Name="HoverToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                              Checked="OnHoverToggle" Unchecked="OnHoverToggle"/>
-                </Grid>
-
-                <Border Style="{StaticResource Divider}"/>
-
-                <Grid Margin="0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Sound bars"/>
-                        <TextBlock Text="The bars that move with whatever is playing"
-                                   Style="{StaticResource RowNote}"/>
-                    </StackPanel>
-                    <CheckBox x:Name="BarsToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                              Checked="OnBarsToggle" Unchecked="OnBarsToggle"/>
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <TextBlock Text="Weather" Style="{StaticResource SectionTitle}"/>
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <Grid Margin="0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Location"/>
-                        <TextBlock x:Name="PlaceText" Style="{StaticResource RowNote}"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                    <Button x:Name="PlaceButton" Grid.Column="1" Style="{StaticResource PillButton}"
-                            Content="Change" Click="OnPlaceButton"/>
-                </Grid>
-
-                <StackPanel x:Name="PlaceEditor" Visibility="Collapsed" Margin="0,0,0,14">
-                    <Grid>
-                        <TextBox x:Name="PlaceBox" Style="{StaticResource CityBoxStyle}" MaxLength="80"
-                                 KeyDown="OnPlaceBoxKeyDown" TextChanged="OnPlaceBoxTextChanged"/>
-                        <TextBlock x:Name="PlacePlaceholder" Text="ZIP / postal code or city"
-                                   Margin="11,0,0,0" Foreground="#66FFFFFF"
-                                   VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    </Grid>
-                    <TextBlock x:Name="PlaceHint" Style="{StaticResource RowNote}" Margin="2,7,0,0"/>
-                </StackPanel>
-
-                <Border Style="{StaticResource Divider}"/>
-
-                <Grid Margin="0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Temperature"/>
-                        <TextBlock Text="Auto follows your Windows region"
-                                   Style="{StaticResource RowNote}"/>
-                    </StackPanel>
-                    <Border Grid.Column="1" CornerRadius="10" Padding="2" Background="#12FFFFFF"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="UnitsAuto" GroupName="Units" Content="Auto"
-                                         Style="{StaticResource Segment}" Checked="OnUnitsChecked"/>
-                            <RadioButton x:Name="UnitsCelsius" GroupName="Units" Content="°C"
-                                         Style="{StaticResource Segment}" Checked="OnUnitsChecked"/>
-                            <RadioButton x:Name="UnitsFahrenheit" GroupName="Units" Content="°F"
-                                         Style="{StaticResource Segment}" Checked="OnUnitsChecked"/>
+                <TextBlock Text="Look" Style="{StaticResource SectionTitle}"/>
+                <Border Style="{StaticResource Card}">
+                    <Grid Margin="0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Style"/>
+                            <TextBlock Text="Eclipse is a bar across the whole screen"
+                                       Style="{StaticResource RowNote}"/>
                         </StackPanel>
-                    </Border>
-                </Grid>
+                        <Border Grid.Column="1" CornerRadius="10" Padding="2" Background="#12FFFFFF"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="StyleClassic" GroupName="Style" Content="Midnight"
+                                             Style="{StaticResource Segment}" Checked="OnStyleChecked"/>
+                                <RadioButton x:Name="StyleDashboard" GroupName="Style" Content="Hypr"
+                                             Style="{StaticResource Segment}" Checked="OnStyleChecked"/>
+                                <RadioButton x:Name="StyleEclipse" GroupName="Style" Content="Eclipse"
+                                             Style="{StaticResource Segment}" Checked="OnStyleChecked"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="ReserveCard" Style="{StaticResource Card}" Margin="0,8,0,0">
+                    <Grid Margin="0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Keep windows below the bar"/>
+                            <TextBlock Text="Eclipse only. Off lets the bar sit over them"
+                                       Style="{StaticResource RowNote}"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ReserveToggle" Grid.Column="1" Style="{StaticResource Switch}"
+                                  Checked="OnReserveToggle" Unchecked="OnReserveToggle"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock x:Name="ColorsTitle" Text="Colors" Style="{StaticResource SectionTitle}"/>
+                <Border Style="{StaticResource Card}" Padding="10">
+                    <StackPanel>
+                        <WrapPanel x:Name="PresetPanel"/>
+
+                        <Border Style="{StaticResource Divider}" Margin="6,8"/>
+
+                        <UniformGrid x:Name="SlotGrid" Columns="2"/>
+
+                        <StackPanel x:Name="ColorEditor" Visibility="Collapsed" Margin="6,10,6,4">
+                            <local:ColorPicker x:Name="Picker"/>
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="104"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="HexBox" Style="{StaticResource CityBoxStyle}" MaxLength="7"
+                                         FontFamily="Cascadia Mono, Consolas" CharacterCasing="Upper"
+                                         TextChanged="OnHexChanged" KeyDown="OnHexKeyDown"/>
+                                <Button x:Name="SlotDefaultButton" Grid.Column="2" Style="{StaticResource PillButton}"
+                                        Content="Reset" Margin="0,0,8,0" Click="OnSlotDefault"/>
+                                <Button x:Name="ColorDoneButton" Grid.Column="3" Style="{StaticResource PillButton}"
+                                        Content="Done" Click="OnColorDone"/>
+                            </Grid>
+
+                            <TextBlock x:Name="EditorNote" Style="{StaticResource RowNote}" Margin="2,8,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </Border>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="General" Style="{StaticResource SectionTitle}"/>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Start with Windows"/>
+                                <TextBlock x:Name="StartupNote" Text="Open Islet when you sign in"
+                                           Style="{StaticResource RowNote}"/>
+                            </StackPanel>
+                            <CheckBox x:Name="StartupToggle" Grid.Column="1" Style="{StaticResource Switch}"
+                                      Checked="OnStartupToggle" Unchecked="OnStartupToggle"/>
+                        </Grid>
+
+                        <Border Style="{StaticResource Divider}"/>
+
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Open on hover"/>
+                                <TextBlock Text="Rest the mouse on the island to open it"
+                                           Style="{StaticResource RowNote}"/>
+                            </StackPanel>
+                            <CheckBox x:Name="HoverToggle" Grid.Column="1" Style="{StaticResource Switch}"
+                                      Checked="OnHoverToggle" Unchecked="OnHoverToggle"/>
+                        </Grid>
+
+                        <Border Style="{StaticResource Divider}"/>
+
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Sound bars"/>
+                                <TextBlock Text="The bars that move with whatever is playing"
+                                           Style="{StaticResource RowNote}"/>
+                            </StackPanel>
+                            <CheckBox x:Name="BarsToggle" Grid.Column="1" Style="{StaticResource Switch}"
+                                      Checked="OnBarsToggle" Unchecked="OnBarsToggle"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Weather" Style="{StaticResource SectionTitle}"/>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Location"/>
+                                <TextBlock x:Name="PlaceText" Style="{StaticResource RowNote}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button x:Name="PlaceButton" Grid.Column="1" Style="{StaticResource PillButton}"
+                                    Content="Change" Click="OnPlaceButton"/>
+                        </Grid>
+
+                        <StackPanel x:Name="PlaceEditor" Visibility="Collapsed" Margin="0,0,0,14">
+                            <Grid>
+                                <TextBox x:Name="PlaceBox" Style="{StaticResource CityBoxStyle}" MaxLength="80"
+                                         KeyDown="OnPlaceBoxKeyDown" TextChanged="OnPlaceBoxTextChanged"/>
+                                <TextBlock x:Name="PlacePlaceholder" Text="ZIP / postal code or city"
+                                           Margin="11,0,0,0" Foreground="#66FFFFFF"
+                                           VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+                            <TextBlock x:Name="PlaceHint" Style="{StaticResource RowNote}" Margin="2,7,0,0"/>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource Divider}"/>
+
+                        <Grid Margin="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Temperature"/>
+                                <TextBlock Text="Auto follows your Windows region"
+                                           Style="{StaticResource RowNote}"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" CornerRadius="10" Padding="2" Background="#12FFFFFF"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="UnitsAuto" GroupName="Units" Content="Auto"
+                                                 Style="{StaticResource Segment}" Checked="OnUnitsChecked"/>
+                                    <RadioButton x:Name="UnitsCelsius" GroupName="Units" Content="°C"
+                                                 Style="{StaticResource Segment}" Checked="OnUnitsChecked"/>
+                                    <RadioButton x:Name="UnitsFahrenheit" GroupName="Units" Content="°F"
+                                                 Style="{StaticResource Segment}" Checked="OnUnitsChecked"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
     </StackPanel>
+    </ScrollViewer>
 </Window>

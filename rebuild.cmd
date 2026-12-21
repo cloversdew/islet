@@ -5,6 +5,8 @@ set "DOTNET=%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\Micros
 if not exist "%DOTNET%" set "DOTNET=%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe"
 if not exist "%DOTNET%" set "DOTNET=dotnet"
 
+taskkill /im Islet.exe >nul 2>&1
+ping -n 3 127.0.0.1 >nul
 taskkill /im Islet.exe /f >nul 2>&1
 taskkill /im DynamicIsland.exe /f >nul 2>&1
 ping -n 2 127.0.0.1 >nul

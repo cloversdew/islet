@@ -15,8 +15,6 @@ public partial class MainWindow
     private enum IslandTab { Media, Calendar, Weather }
 
     private static readonly TimeSpan WeatherMaxAge = TimeSpan.FromMinutes(15);
-    private static readonly Brush DayBrush = FrozenBrush("#E6FFFFFF");
-    private static readonly Brush OtherMonthBrush = FrozenBrush("#40FFFFFF");
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly Border[] _dayCells = new Border[42];
@@ -88,7 +86,6 @@ public partial class MainWindow
             Text = glyph,
             FontFamily = new FontFamily("Segoe MDL2 Assets"),
             FontSize = 12,
-            Foreground = Brushes.White,
             VerticalAlignment = VerticalAlignment.Center,
         };
         var label = new TextBlock
@@ -96,10 +93,11 @@ public partial class MainWindow
             Text = name,
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.White,
             Margin = new Thickness(7, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        icon.Use(TextBlock.ForegroundProperty, "IslandTextBrush");
+        label.Use(TextBlock.ForegroundProperty, "IslandTextBrush");
         var content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -264,7 +262,7 @@ public partial class MainWindow
 
     private void OnIslandWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_state != IslandState.Expanded) return;
+        if (_state != IslandState.Expanded || IsDashboard) return;
         e.Handled = true;
 
         _wheelDelta += e.Delta;
@@ -286,6 +284,18 @@ public partial class MainWindow
 
     private void RefreshCurrentTab()
     {
+        if (IsEclipse)
+        {
+            RefreshEclipse();
+            return;
+        }
+
+        if (IsDashboard)
+        {
+            RefreshDashboard();
+            return;
+        }
+
         if (_tab == IslandTab.Calendar) RenderCalendar();
         else if (_tab == IslandTab.Weather) RefreshWeather();
     }
@@ -299,14 +309,15 @@ public partial class MainWindow
         string[] names = CultureInfo.CurrentCulture.DateTimeFormat.ShortestDayNames;
         for (int i = 0; i < 7; i++)
         {
-            CalendarGrid.Children.Add(new TextBlock
+            var name = new TextBlock
             {
                 Text = names[(FirstDayOfWeek + i) % 7],
                 FontSize = 10,
-                Foreground = (Brush)FindResource("DimTextBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-            });
+            };
+            name.Use(TextBlock.ForegroundProperty, "IslandSoftBrush");
+            CalendarGrid.Children.Add(name);
         }
 
         for (int i = 0; i < _dayCells.Length; i++)
@@ -349,8 +360,10 @@ public partial class MainWindow
             var text = (TextBlock)_dayCells[i].Child;
             text.Text = day.Day.ToString();
             text.FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal;
-            text.Foreground = isToday ? Brushes.White : inMonth ? DayBrush : OtherMonthBrush;
-            _dayCells[i].Background = isToday ? (Brush)FindResource("AccentBrush") : Brushes.Transparent;
+            text.Use(TextBlock.ForegroundProperty,
+                isToday ? "IslandInkBrush" : inMonth ? "IslandDayBrush" : "IslandOtherDayBrush");
+            if (isToday) _dayCells[i].Use(Border.BackgroundProperty, "IslandAccentBrush");
+            else _dayCells[i].Background = Brushes.Transparent;
         }
     }
 
@@ -385,6 +398,7 @@ public partial class MainWindow
         if (_settings.Location is not { } place)
         {
             ShowWeatherPanel(WeatherSetupPanel);
+            SyncDashboardWeather();
             return;
         }
 
@@ -400,6 +414,7 @@ public partial class MainWindow
 
         if (_weather is null) ShowWeatherStatus("Loading weather…");
         else RenderWeather();
+        SyncDashboardWeather();
 
         bool fahrenheit = UseFahrenheit;
         bool outdated = false;
@@ -422,6 +437,7 @@ public partial class MainWindow
         finally
         {
             _weatherLoading = false;
+            SyncDashboardWeather();
         }
 
         if (outdated) RefreshWeather(force: true);
@@ -449,39 +465,25 @@ public partial class MainWindow
 
     private UIElement BuildForecastColumn(DayForecast day)
     {
-        var dim = (Brush)FindResource("DimTextBrush");
         var column = new StackPanel { Width = 42 };
 
-        column.Children.Add(new TextBlock
+        void Add(TextBlock text, string brush)
         {
-            Text = day.Date.ToString("ddd"),
-            FontSize = 11,
-            Foreground = dim,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        column.Children.Add(new TextBlock
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            text.Use(TextBlock.ForegroundProperty, brush);
+            column.Children.Add(text);
+        }
+
+        Add(new TextBlock { Text = day.Date.ToString("ddd"), FontSize = 11 }, "IslandSoftBrush");
+        Add(new TextBlock
         {
             Text = WeatherService.Icon(day.Code, isDay: true),
             FontFamily = new FontFamily("Segoe UI Emoji"),
             FontSize = 17,
-            Foreground = Brushes.White,
             Margin = new Thickness(0, 5, 0, 5),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        column.Children.Add(new TextBlock
-        {
-            Text = Degrees(day.High),
-            FontSize = 12,
-            Foreground = Brushes.White,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        column.Children.Add(new TextBlock
-        {
-            Text = Degrees(day.Low),
-            FontSize = 11,
-            Foreground = dim,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
+        }, "IslandTextBrush");
+        Add(new TextBlock { Text = Degrees(day.High), FontSize = 12 }, "IslandTextBrush");
+        Add(new TextBlock { Text = Degrees(day.Low), FontSize = 11 }, "IslandSoftBrush");
 
         return column;
     }
@@ -605,12 +607,5 @@ public partial class MainWindow
     private void EndCityEdit()
     {
         if (IsEditingCity) Keyboard.ClearFocus();
-    }
-
-    private static Brush FrozenBrush(string color)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
-        brush.Freeze();
-        return brush;
     }
 }

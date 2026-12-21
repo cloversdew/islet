@@ -114,14 +114,27 @@ public partial class MainWindow
 
     private void OnSettingsChanged()
     {
+        if (_shownStyle != _settings.Style) ApplyStyle(animate: true);
+        else UpdateAppBar();
+        ApplyColors();
         UpdateVisualizer();
+
+        Dash.Status = _settings.Status;
+        Eclipse.Status = _settings.Status;
 
         bool weatherOutdated = _weather is not null
             && (!ReferenceEquals(_weatherPlace, _settings.Location) || _weatherFahrenheit != UseFahrenheit);
         if (weatherOutdated) _weather = null;
 
-        if (_state == IslandState.Expanded && _tab == IslandTab.Weather && !IsEditingCity)
+        if (IsDashboard || IsEclipse)
+        {
+            SyncDashboardWeather();
+            if (_settings.Location is not null && WeatherIsStale) RefreshWeather();
+        }
+        else if (_state == IslandState.Expanded && _tab == IslandTab.Weather && !IsEditingCity)
+        {
             RefreshWeather(force: weatherOutdated);
+        }
     }
 
     private void UpdateVisualizer()
@@ -130,6 +143,8 @@ public partial class MainWindow
         Visibility bars = _media.HasSession && show ? Visibility.Visible : Visibility.Hidden;
         CompactBars.Visibility = bars;
         ExpandedBars.Visibility = bars;
+        Dash.Bars.Visibility = bars;
+        Eclipse.SetBarsVisible(show);
 
         bool run = _media.IsPlaying && show && IsVisible;
         if (_barsPlaying == run) return;
