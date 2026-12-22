@@ -1,28 +1,39 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 
 namespace DynamicIsland;
 
 public partial class SettingsWindow : Window
 {
     private const string PlaceHelp = "Type it in, then press Enter. Esc cancels.";
+    private const string DefaultPalette = "Default";
 
     private readonly AppSettings _settings;
     private bool _lookingUp;
     private bool _ready;
     private string? _editingSlot;
     private bool _fillingEditor;
+    private bool _fillingPalettes;
 
     public SettingsWindow(AppSettings settings)
     {
         InitializeComponent();
         _settings = settings;
+
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 16);
+        Picker.Square.Height = 164;
 
         StartupToggle.IsChecked = AutoStart.Enabled;
         if (!AutoStart.Available)
@@ -34,7 +45,6 @@ public partial class SettingsWindow : Window
         HoverToggle.IsChecked = settings.OpenOnHover;
         BarsToggle.IsChecked = settings.ShowVisualizer;
         ReserveToggle.IsChecked = settings.ReserveBarSpace;
-        ReserveCard.Visibility = settings.Style == IslandStyle.Eclipse ? Visibility.Visible : Visibility.Collapsed;
 
         RadioButton units = settings.Units switch
         {
@@ -54,11 +64,10 @@ public partial class SettingsWindow : Window
 
         ShowPlace();
 
-        MaxHeight = SystemParameters.WorkArea.Height - 16;
-        SizeChanged += (_, _) => KeepOnScreen();
         Picker.ColorChanged += OnPickerChanged;
         Picker.Committed += () => _settings.Save();
         BuildColors();
+        NavStyle.IsChecked = true;
         _ready = true;
 
         _settings.Changed += OnSettingsChanged;
@@ -79,6 +88,67 @@ public partial class SettingsWindow : Window
     private void OnSettingsChanged()
     {
         if (!IsEditingPlace) ShowPlace();
+    }
+
+    private void OnNavChecked(object sender, RoutedEventArgs e)
+    {
+        FrameworkElement page = ReferenceEquals(sender, NavColors) ? PageColors
+            : ReferenceEquals(sender, NavGeneral) ? PageGeneral
+            : ReferenceEquals(sender, NavWeather) ? PageWeather
+            : ReferenceEquals(sender, NavAbout) ? PageAbout
+            : PageStyle;
+
+        foreach (FrameworkElement other in Pages.Children)
+            other.Visibility = ReferenceEquals(other, page) ? Visibility.Visible : Visibility.Collapsed;
+
+        PageScroll.ScrollToTop();
+        if (ReferenceEquals(page, PageStyle)) ShowStylePage();
+        if (!_ready) return;
+
+        var slide = new TranslateTransform();
+        page.RenderTransform = slide;
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(240))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        });
+        page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void OnQuit(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+
+    private void OnCustomize(object sender, RoutedEventArgs e) => NavColors.IsChecked = true;
+
+    private void OnOpenLink(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string address }) Open(address);
+    }
+
+    private void OnOpenFolder(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppSettings.DataFolder);
+        }
+        catch
+        {
+        }
+
+        Open(AppSettings.DataFolder);
+    }
+
+    private static void Open(string target)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+        }
+        catch
+        {
+        }
     }
 
     private void ShowPlace()
@@ -131,15 +201,9 @@ public partial class SettingsWindow : Window
         _settings.Style = ReferenceEquals(sender, StyleDashboard) ? IslandStyle.Dashboard
             : ReferenceEquals(sender, StyleEclipse) ? IslandStyle.Eclipse
             : IslandStyle.Classic;
-        ReserveCard.Visibility = _settings.Style == IslandStyle.Eclipse ? Visibility.Visible : Visibility.Collapsed;
         BuildColors();
+        ShowStylePage();
         _settings.Save();
-    }
-
-    private void KeepOnScreen()
-    {
-        Rect area = SystemParameters.WorkArea;
-        if (Top + ActualHeight > area.Bottom) Top = Math.Max(area.Top, area.Bottom - ActualHeight);
     }
 
     private string StyleName => _settings.Style switch
@@ -149,71 +213,159 @@ public partial class SettingsWindow : Window
         _ => "Midnight",
     };
 
+    // Redraws the three style cards in their current colours, and the rows under them.
+    private void ShowStylePage()
+    {
+        PreviewClassic.Child = StylePreview.Build(_settings, IslandStyle.Classic);
+        PreviewDashboard.Child = StylePreview.Build(_settings, IslandStyle.Dashboard);
+        PreviewEclipse.Child = StylePreview.Build(_settings, IslandStyle.Eclipse);
+
+        PaletteTitle.Text = "Colors for " + StyleName;
+        PaletteName.Text = CurrentPalette() ?? "Your own mix";
+
+        bool eclipse = _settings.Style == IslandStyle.Eclipse;
+        ReserveToggle.IsEnabled = eclipse;
+        ReserveRow.Children[0].Opacity = eclipse ? 1 : 0.5;
+    }
+
+    // The name of the ready-made palette the current style is wearing, or null for a mix of the user's own.
+    private string? CurrentPalette()
+    {
+        IslandStyle style = _settings.Style;
+        var slots = Palette.SlotsFor(style);
+        if (!slots.Any(slot => Palette.IsSet(_settings, style, slot.Key))) return DefaultPalette;
+
+        foreach (ColorPreset preset in Palette.Presets)
+        {
+            bool same = slots.All(slot => preset.Colors.TryGetValue(slot.Key, out string? hex)
+                ? Palette.IsSet(_settings, style, slot.Key) && Palette.Get(_settings, style, slot.Key) == Palette.Parse(hex)
+                : !Palette.IsSet(_settings, style, slot.Key));
+            if (same) return preset.Name;
+        }
+
+        return null;
+    }
+
     private void BuildColors()
     {
         IslandStyle style = _settings.Style;
-        ColorsTitle.Text = "Colors for " + StyleName;
-        CloseColorEditor();
+        ColorsTitle.Text = $"For {StyleName}. Each style keeps its own set.";
 
+        _fillingPalettes = true;
         PresetPanel.Children.Clear();
-        PresetPanel.Children.Add(PresetChip("Default", null));
-        foreach (ColorPreset preset in Palette.Presets) PresetPanel.Children.Add(PresetChip(preset.Name, preset));
+        PresetPanel.Children.Add(PaletteTile(DefaultPalette, null));
+        foreach (ColorPreset preset in Palette.Presets) PresetPanel.Children.Add(PaletteTile(preset.Name, preset));
+        _fillingPalettes = false;
 
         SlotGrid.Children.Clear();
+        RadioButton? first = null;
+        RadioButton? same = null;
         foreach (ColorSlot slot in Palette.SlotsFor(style))
         {
-            var swatch = new RadioButton
+            var content = new Grid();
+            content.Children.Add(new TextBlock { Text = slot.Label, VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(new TextBlock
             {
-                Style = (Style)FindResource("Swatch"),
-                GroupName = "ColorSlot",
-                Content = slot.Label,
+                FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+                FontSize = 11.5,
+                Foreground = (Brush)FindResource("DimTextBrush"),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            var row = new RadioButton
+            {
+                Style = (Style)FindResource("SlotRow"),
+                Content = content,
                 Tag = slot,
                 Background = new SolidColorBrush(Palette.Get(_settings, style, slot.Key)),
             };
-            swatch.Checked += OnSlotChecked;
-            SlotGrid.Children.Add(swatch);
+            AutomationProperties.SetName(row, slot.Label);
+            row.Checked += OnSlotChecked;
+            SlotGrid.Children.Add(row);
+
+            first ??= row;
+            if (slot.Key == _editingSlot) same = row;
         }
+
+        _editingSlot = null;
+        (same ?? first)!.IsChecked = true;
     }
 
-    private Button PresetChip(string name, ColorPreset? preset)
+    private RadioButton PaletteTile(string name, ColorPreset? preset)
     {
         var defaults = new AppSettings();
         Color Shown(string key) => preset is not null && preset.Colors.TryGetValue(key, out string? hex)
             ? Palette.Parse(hex)
             : Palette.Get(defaults, _settings.Style, key);
 
-        var chip = new Button
+        var dots = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (string key in new[] { Palette.Accent, Palette.Text, Palette.Soft })
         {
-            Style = (Style)FindResource("Chip"),
-            Content = name,
-            Background = new SolidColorBrush(Shown(Palette.Accent)),
-            BorderBrush = new SolidColorBrush(Shown(Palette.Background)),
-        };
-        chip.Click += (_, _) =>
-        {
-            if (preset is null) Palette.Reset(_settings, _settings.Style);
-            else Palette.Apply(_settings, _settings.Style, preset);
+            dots.Children.Add(new Ellipse
+            {
+                Width = 9,
+                Height = 9,
+                Margin = new Thickness(0, 0, 4, 0),
+                Fill = new SolidColorBrush(Shown(key)),
+            });
+        }
 
-            ShowColors();
-            _settings.Save();
+        var content = new StackPanel();
+        content.Children.Add(dots);
+        content.Children.Add(new TextBlock
+        {
+            Text = name,
+            FontSize = 11.5,
+            Margin = new Thickness(0, 7, 0, 0),
+            Foreground = new SolidColorBrush(Shown(Palette.Text)),
+        });
+
+        var tile = new RadioButton
+        {
+            Style = (Style)FindResource("PaletteTile"),
+            Content = content,
+            Tag = preset,
+            Background = new SolidColorBrush(Shown(Palette.Background)),
         };
-        return chip;
+        AutomationProperties.SetName(tile, name);
+        tile.Checked += OnPaletteChecked;
+        return tile;
     }
 
-    // Repaints the swatches, and the editor if it is open, from what is saved.
+    private void OnPaletteChecked(object sender, RoutedEventArgs e)
+    {
+        if (_fillingPalettes) return;
+
+        if (((RadioButton)sender).Tag is ColorPreset preset) Palette.Apply(_settings, _settings.Style, preset);
+        else Palette.Reset(_settings, _settings.Style);
+
+        ShowColors();
+        _settings.Save();
+    }
+
+    // Repaints the rows, the palette tiles and the editor from what is saved.
     private void ShowColors()
     {
-        foreach (RadioButton swatch in SlotGrid.Children)
+        foreach (RadioButton row in SlotGrid.Children)
         {
-            var slot = (ColorSlot)swatch.Tag;
+            var slot = (ColorSlot)row.Tag;
             Color shown = Palette.Get(_settings, _settings.Style, slot.Key);
-            if (swatch.Background is not SolidColorBrush fill || fill.Color != shown)
-                swatch.Background = new SolidColorBrush(shown);
+            if (row.Background is not SolidColorBrush fill || fill.Color != shown)
+                row.Background = new SolidColorBrush(shown);
+            ((TextBlock)((Grid)row.Content).Children[1]).Text = Palette.Hex(shown);
         }
+
+        string? palette = CurrentPalette();
+        _fillingPalettes = true;
+        foreach (RadioButton tile in PresetPanel.Children)
+            tile.IsChecked = AutomationProperties.GetName(tile) == palette;
+        _fillingPalettes = false;
 
         if (_editingSlot is null) return;
 
         Color color = Palette.Get(_settings, _settings.Style, _editingSlot);
+        EditorSwatch.Background = new SolidColorBrush(color);
         _fillingEditor = true;
         Picker.Color = color;
         if (!Palette.TryParse(HexBox.Text, out Color typed) || typed != color) HexBox.Text = Palette.Hex(color);
@@ -224,19 +376,10 @@ public partial class SettingsWindow : Window
     {
         var slot = (ColorSlot)((RadioButton)sender).Tag;
         _editingSlot = slot.Key;
+        EditorTitle.Text = slot.Label;
         EditorNote.Text = slot.Note;
-        ColorEditor.Visibility = Visibility.Visible;
         ShowColors();
     }
-
-    private void CloseColorEditor()
-    {
-        _editingSlot = null;
-        ColorEditor.Visibility = Visibility.Collapsed;
-        foreach (RadioButton swatch in SlotGrid.Children) swatch.IsChecked = false;
-    }
-
-    private void OnColorDone(object sender, RoutedEventArgs e) => CloseColorEditor();
 
     private void OnPickerChanged(Color color)
     {

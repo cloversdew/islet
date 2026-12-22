@@ -11,7 +11,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        _singleCopy = new Mutex(initiallyOwned: true, "Islet.SingleCopy", out bool first);
+        // A copy pointed at its own settings folder is a test copy, and may run beside the real one.
+        bool testCopy = System.Environment.GetEnvironmentVariable("ISLET_SETTINGS_DIR") is { Length: > 0 };
+        _singleCopy = new Mutex(initiallyOwned: true, testCopy ? "Islet.SingleCopy.Test" : "Islet.SingleCopy", out bool first);
         if (!first)
         {
             TrayIcon.AskRunningCopyToShowSettings();

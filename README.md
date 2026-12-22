@@ -94,16 +94,15 @@ Six ready-made palettes come with it: Mocha, Nord, Gruvbox, Rosé, Tokyo and Pap
 
 ## ✦ Settings
 
-| Setting | What it does |
+Settings has a page for each of these, listed down its left side.
+
+| Page | What's on it |
 |---|---|
-| Style | Midnight, Hypr or Eclipse |
-| Keep windows below the bar | Eclipse only. Off lets the bar sit over your windows |
-| Colors | A palette or your own colours, saved separately for each style |
-| Start with Windows | Opens Islet when you sign in |
-| Open on hover | Rest the mouse on the island to open it, instead of clicking |
-| Sound bars | Shows or hides the bars that move with the music |
-| Location | The place the weather is for |
-| Temperature | °C, °F, or Auto to follow your Windows region |
+| Style | Midnight, Hypr or Eclipse, each shown as a small picture in its current colours. For Eclipse, whether windows stay below the bar |
+| Colors | The palettes, and every colour of the current style with a picker. Each style keeps its own set |
+| General | Start with Windows, open on hover instead of a click, and whether the sound bars show |
+| Weather | The place the forecast is for, and °C, °F or Auto to follow your Windows region |
+| About | Links to the website, the list of changes, this code, and the settings folder |
 
 Everything is kept in one small file, `%APPDATA%\Islet\settings.json`.
 
@@ -144,7 +143,7 @@ Handy when you're working on it:
 | `--cycle` | Flips through the Midnight tabs on a loop, for watching the motion |
 | `--settings`, `--menu` | Opens Settings or the right-click menu straight away |
 
-Set the `ISLET_SETTINGS_DIR` environment variable to a folder and Islet keeps its settings there instead, so a test copy can't touch your own. Only one copy runs at a time.
+Set the `ISLET_SETTINGS_DIR` environment variable to a folder and Islet keeps its settings there instead, so a test copy can't touch your own. A copy started that way can run beside your real one; otherwise only one copy runs at a time.
 
 ## ✦ Where things are
 
@@ -154,7 +153,7 @@ Islet is a WPF app on .NET 8 with one dependency, NAudio, for listening to the s
 |---|---|
 | `MainWindow.*` | The island's window: motion, the Midnight tabs, the tray, and the glue for each style |
 | `DashboardView.*`, `EclipseView.*` | The Hypr dashboard and the Eclipse bar and card |
-| `SettingsWindow.*`, `ColorPicker.*` | The Settings window and its colour picker |
+| `SettingsWindow.*`, `ColorPicker.*`, `StylePreview.cs` | The Settings window, its colour picker and the small drawings on the style cards |
 | `Palette.cs`, `Paint.cs`, `DashTheme.cs` | Colour slots, the ready-made palettes and how a colour change reaches the screen |
 | `MediaService.cs`, `AudioVisualizer.cs`, `VolumeLevel.cs` | What's playing, the sound bars and the volume |
 | `WeatherService.cs` | The Open-Meteo lookups |
