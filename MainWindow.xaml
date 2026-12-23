@@ -98,7 +98,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <Grid x:Name="Root">
         <Grid x:Name="Island"
               HorizontalAlignment="Center" VerticalAlignment="Top"
               Width="196" Height="30"

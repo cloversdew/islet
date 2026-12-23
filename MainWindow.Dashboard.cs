@@ -79,7 +79,7 @@ public partial class MainWindow
 
     private void UpdateDashTimer()
     {
-        bool run = (IsDashboard || IsEclipse) && IsVisible;
+        bool run = (IsDashboard || IsEclipse) && IsVisible && !_away;
         if (_dashTimer.IsEnabled == run) return;
 
         _dashTimer.IsEnabled = run;

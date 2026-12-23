@@ -101,6 +101,8 @@ public partial class MainWindow : Window
         _media.Changed += OnMediaChanged;
         OnMediaChanged();
         InitializeTray();
+        InitializePresence();
+        InitializeGlass();
         InitializeEclipse();
         InitializeDashboard();
         Loaded += async (_, _) => await _media.StartAsync();
@@ -140,8 +142,12 @@ public partial class MainWindow : Window
         int style = GetWindowLong(_hwnd, GWL_EXSTYLE);
         SetWindowLong(_hwnd, GWL_EXSTYLE, style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
 
-        HwndSource.FromHwnd(_hwnd)?.AddHook(_appBar.WndProc);
+        HwndSource? source = HwndSource.FromHwnd(_hwnd);
+        source?.AddHook(_appBar.WndProc);
+        source?.AddHook(PresenceWndProc);
         UpdateAppBar();
+        RegisterShortcut();
+        UpdatePresence();
     }
 
     private void SetNoActivate(bool on)
@@ -191,7 +197,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private Spring[] Springs => _springs ??= new[] { _w, _h, _top, _bottom, _eclipseOpen }.Concat(TabSprings).ToArray();
+    private Spring[] Springs => _springs ??= new[] { _w, _h, _top, _bottom, _eclipseOpen, _fade, _tuck }.Concat(TabSprings).ToArray();
     private Spring[]? _springs;
 
     private void StartAnimating()
@@ -227,9 +233,12 @@ public partial class MainWindow : Window
 
     private void Apply()
     {
+        ApplyPresence();
+
         if (IsEclipse)
         {
             ApplyEclipse();
+            UpdateGlass();
             return;
         }
 
@@ -272,6 +281,8 @@ public partial class MainWindow : Window
 
         _shadow.Opacity = 0.5 * p;
         Shape.Effect = p > 0.01 ? _shadow : null;
+
+        UpdateGlass();
     }
 
     private static Geometry BuildNotch(double w, double h, double top, double bottom)

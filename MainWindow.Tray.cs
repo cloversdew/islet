@@ -114,10 +114,12 @@ public partial class MainWindow
 
     private void OnSettingsChanged()
     {
+        _screen = Screens.Find(_settings.Screen);
         if (_shownStyle != _settings.Style) ApplyStyle(animate: true);
         else UpdateAppBar();
         ApplyColors();
         UpdateVisualizer();
+        OnPresenceSettingsChanged();
 
         Dash.Status = _settings.Status;
         Eclipse.Status = _settings.Status;
@@ -146,7 +148,7 @@ public partial class MainWindow
         Dash.Bars.Visibility = bars;
         Eclipse.SetBarsVisible(show);
 
-        bool run = _media.IsPlaying && show && IsVisible;
+        bool run = _media.IsPlaying && show && IsVisible && !_away;
         if (_barsPlaying == run) return;
         _barsPlaying = run;
 

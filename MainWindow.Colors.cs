@@ -17,7 +17,7 @@ public partial class MainWindow
         const IslandStyle style = IslandStyle.Classic;
 
         Color text = Palette.Get(_settings, style, Palette.Text);
-        Paint.Set(Resources, "IslandBodyBrush", Palette.Get(_settings, style, Palette.Background));
+        Paint.Set(Resources, "IslandBodyBrush", Palette.Body(_settings, Palette.Get(_settings, style, Palette.Background)));
         Paint.Set(Resources, "IslandTextBrush", text);
         Paint.Set(Resources, "IslandSoftBrush", Palette.Get(_settings, style, Palette.Soft));
         Paint.Set(Resources, "IslandAccentBrush", Palette.Get(_settings, style, Palette.Accent));
@@ -39,5 +39,17 @@ public partial class MainWindow
         Dash.ApplyTheme(hypr);
 
         Eclipse.ApplyPalette(_settings);
+
+        // Glass gets a thin bright rim, the way light catches the edge of a pane.
+        Shape.Stroke = _settings.Glass ? GlassRim : null;
+    }
+
+    private static readonly Brush GlassRim = MakeRim();
+
+    private static Brush MakeRim()
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+        brush.Freeze();
+        return brush;
     }
 }

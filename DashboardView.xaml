@@ -7,6 +7,7 @@
 
     <UserControl.Resources>
         <SolidColorBrush x:Key="TileBrush" Color="#FF17201D"/>
+        <SolidColorBrush x:Key="TileEdgeBrush" Color="#00000000"/>
         <SolidColorBrush x:Key="WellBrush" Color="#FF26332F"/>
         <SolidColorBrush x:Key="DimBrush" Color="#FF8FA39B"/>
         <SolidColorBrush x:Key="MintBrush" Color="#FFA6F4D0"/>
@@ -24,7 +25,11 @@
         <Style x:Key="Tile" TargetType="Border">
             <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Background" Value="{DynamicResource TileBrush}"/>
-            <Setter Property="Padding" Value="14,10"/>
+            <!-- The edge only shows with Glass on. It is always there (1 px, taken out of the padding)
+                 so that turning Glass on moves nothing. -->
+            <Setter Property="BorderBrush" Value="{DynamicResource TileEdgeBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,9"/>
         </Style>
 
         <Style x:Key="Dim" TargetType="TextBlock">
@@ -186,7 +191,7 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Tile}" Padding="14,9,14,8">
+        <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Tile}" Padding="13,8,13,7">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>

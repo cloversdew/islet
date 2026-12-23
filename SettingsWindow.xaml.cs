@@ -45,6 +45,10 @@ public partial class SettingsWindow : Window
         HoverToggle.IsChecked = settings.OpenOnHover;
         BarsToggle.IsChecked = settings.ShowVisualizer;
         ReserveToggle.IsChecked = settings.ReserveBarSpace;
+        GlassToggle.IsChecked = settings.Glass;
+        GlassSlider.Value = settings.GlassTint;
+        GlassValue.Text = settings.GlassTint + "%";
+        GlassRow.Visibility = settings.Glass ? Visibility.Visible : Visibility.Collapsed;
 
         RadioButton units = settings.Units switch
         {
@@ -63,6 +67,7 @@ public partial class SettingsWindow : Window
         style.IsChecked = true;
 
         ShowPlace();
+        FillPlacement();
 
         Picker.ColorChanged += OnPickerChanged;
         Picker.Committed += () => _settings.Save();
@@ -71,7 +76,14 @@ public partial class SettingsWindow : Window
         _ready = true;
 
         _settings.Changed += OnSettingsChanged;
-        Closed += (_, _) => _settings.Changed -= OnSettingsChanged;
+        Closed += (_, _) =>
+        {
+            _settings.Changed -= OnSettingsChanged;
+            if (!_settings.ShortcutPaused) return;
+
+            _settings.ShortcutPaused = false;
+            _settings.Notify();
+        };
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -92,7 +104,10 @@ public partial class SettingsWindow : Window
 
     private void OnNavChecked(object sender, RoutedEventArgs e)
     {
+        if (_capturingShortcut) EndShortcutCapture();
+
         FrameworkElement page = ReferenceEquals(sender, NavColors) ? PageColors
+            : ReferenceEquals(sender, NavPlacement) ? PagePlacement
             : ReferenceEquals(sender, NavGeneral) ? PageGeneral
             : ReferenceEquals(sender, NavWeather) ? PageWeather
             : ReferenceEquals(sender, NavAbout) ? PageAbout
@@ -103,6 +118,7 @@ public partial class SettingsWindow : Window
 
         PageScroll.ScrollToTop();
         if (ReferenceEquals(page, PageStyle)) ShowStylePage();
+        if (ReferenceEquals(page, PagePlacement)) ShowPlacement();
         if (!_ready) return;
 
         var slide = new TranslateTransform();
@@ -186,12 +202,230 @@ public partial class SettingsWindow : Window
         _settings.Save();
     }
 
+    private void OnGlassToggle(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+
+        _settings.Glass = GlassToggle.IsChecked == true;
+        GlassRow.Visibility = _settings.Glass ? Visibility.Visible : Visibility.Collapsed;
+        _settings.Save();
+    }
+
+    private void OnGlassTintChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+
+        int tint = (int)Math.Round(GlassSlider.Value);
+        if (tint == _settings.GlassTint) return;
+
+        _settings.GlassTint = tint;
+        GlassValue.Text = tint + "%";
+        _settings.Save();
+    }
+
     private void OnReserveToggle(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
 
         _settings.ReserveBarSpace = ReserveToggle.IsChecked == true;
         _settings.Save();
+    }
+
+    private bool _capturingShortcut;
+    private bool _fillingPlacement;
+
+    // Sets the Placement page's controls from what is saved. Runs once, before _ready.
+    private void FillPlacement()
+    {
+        RadioButton position = _settings.Position switch
+        {
+            IslandPosition.Left => PositionLeft,
+            IslandPosition.Right => PositionRight,
+            _ => PositionCenter,
+        };
+        position.IsChecked = true;
+
+        RadioButton rule = _settings.WhenFullscreen switch
+        {
+            FullscreenRule.Nothing => RuleNothing,
+            FullscreenRule.Tuck => RuleTuck,
+            FullscreenRule.Hide => RuleHide,
+            _ => RuleFade,
+        };
+        rule.IsChecked = true;
+
+        FadeSlider.Value = _settings.FullscreenOpacity;
+        ShowPlacement();
+    }
+
+    // Repaints the parts of the Placement page that depend on something else: the screens that
+    // are connected, the current style, the chosen rule and the shortcut.
+    private void ShowPlacement()
+    {
+        bool eclipse = _settings.Style == IslandStyle.Eclipse;
+        PositionPanel.IsEnabled = !eclipse;
+        PositionRow.Opacity = eclipse ? 0.5 : 1;
+        PositionNote.Text = eclipse
+            ? "Eclipse always spans the whole top edge"
+            : "Which part of the top edge it hangs from";
+
+        var screens = Screens.All();
+        string current = Screens.Find(_settings.Screen).Device;
+        _fillingPlacement = true;
+        ScreenPanel.Children.Clear();
+        foreach (ScreenInfo screen in screens)
+        {
+            var choice = new RadioButton
+            {
+                Style = (Style)FindResource("Segment"),
+                GroupName = "Screen",
+                Content = screen.Label,
+                Tag = screen,
+                IsChecked = screen.Device == current,
+            };
+            choice.Checked += OnScreenChecked;
+            ScreenPanel.Children.Add(choice);
+        }
+        _fillingPlacement = false;
+
+        ScreenPanel.IsEnabled = screens.Count > 1;
+        ScreenNote.Text = screens.Count > 1
+            ? "Which screen it lives on"
+            : "Only one screen is connected right now";
+
+        FullscreenRule rule = _settings.WhenFullscreen;
+        RuleNote.Text = rule switch
+        {
+            FullscreenRule.Nothing => "Stays put, on top of the game",
+            FullscreenRule.Tuck => "Slides off the top. Point at the top edge to bring it back",
+            FullscreenRule.Hide => "Gone until you leave the game",
+            _ => "Turns see-through, and clicks pass straight through it",
+        };
+        FadeSlider.IsEnabled = rule == FullscreenRule.Fade;
+        FadeRow.Opacity = rule == FullscreenRule.Fade ? 1 : 0.5;
+        FadeValue.Text = _settings.FullscreenOpacity + "%";
+
+        ShowShortcut();
+    }
+
+    private void ShowShortcut()
+    {
+        string shortcut = _settings.Shortcut ?? "";
+        bool set = shortcut.Length > 0;
+
+        ShortcutButton.Content = _capturingShortcut ? "Press keys…" : set ? shortcut.Replace("+", " + ") : "Set a shortcut";
+        ShortcutOff.Visibility = set && !_capturingShortcut ? Visibility.Visible : Visibility.Collapsed;
+        ShortcutNote.Text = _capturingShortcut ? "Hold Ctrl or Alt and press another key. Esc cancels."
+            : !set ? "No shortcut right now"
+            : _settings.ShortcutTaken ? "Another app already uses that one. Pick a different shortcut."
+            : "Works in any app, games included. Click it to change it.";
+    }
+
+    private void OnPositionChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+
+        _settings.Position = ReferenceEquals(sender, PositionLeft) ? IslandPosition.Left
+            : ReferenceEquals(sender, PositionRight) ? IslandPosition.Right
+            : IslandPosition.Center;
+        _settings.Save();
+    }
+
+    private void OnScreenChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_ready || _fillingPlacement || ((RadioButton)sender).Tag is not ScreenInfo screen) return;
+
+        _settings.Screen = screen.Primary ? null : screen.Device;
+        _settings.Save();
+    }
+
+    private void OnRuleChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+
+        _settings.WhenFullscreen = ReferenceEquals(sender, RuleNothing) ? FullscreenRule.Nothing
+            : ReferenceEquals(sender, RuleTuck) ? FullscreenRule.Tuck
+            : ReferenceEquals(sender, RuleHide) ? FullscreenRule.Hide
+            : FullscreenRule.Fade;
+        ShowPlacement();
+        _settings.Save();
+    }
+
+    private void OnFadeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+
+        int level = (int)Math.Round(FadeSlider.Value);
+        if (level == _settings.FullscreenOpacity) return;
+
+        _settings.FullscreenOpacity = level;
+        FadeValue.Text = level + "%";
+        _settings.Save();
+    }
+
+    private void OnShortcutButton(object sender, RoutedEventArgs e)
+    {
+        if (_capturingShortcut)
+        {
+            EndShortcutCapture();
+            return;
+        }
+
+        _capturingShortcut = true;
+        _settings.ShortcutPaused = true;
+        _settings.Notify();
+        ShortcutButton.Focus();
+        ShowShortcut();
+    }
+
+    private void EndShortcutCapture()
+    {
+        _capturingShortcut = false;
+        _settings.ShortcutPaused = false;
+        _settings.Notify();
+        ShowShortcut();
+    }
+
+    private void OnShortcutLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_capturingShortcut) EndShortcutCapture();
+    }
+
+    private void OnShortcutKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_capturingShortcut) return;
+        e.Handled = true;
+
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Hotkey.IsModifier(key)) return;
+
+        ModifierKeys modifiers = Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift);
+        if (key == Key.Escape && modifiers == ModifierKeys.None)
+        {
+            EndShortcutCapture();
+            return;
+        }
+
+        if (!Hotkey.IsUsable(modifiers, key))
+        {
+            ShortcutNote.Text = "That needs Ctrl or Alt held down too. Try again, or press Esc.";
+            return;
+        }
+
+        _capturingShortcut = false;
+        _settings.ShortcutPaused = false;
+        _settings.Shortcut = Hotkey.Format(modifiers, key);
+        _settings.Save();
+        ShowShortcut();
+    }
+
+    private void OnShortcutOff(object sender, RoutedEventArgs e)
+    {
+        _capturingShortcut = false;
+        _settings.ShortcutPaused = false;
+        _settings.Shortcut = "";
+        _settings.Save();
+        ShowShortcut();
     }
 
     private void OnStyleChecked(object sender, RoutedEventArgs e)
@@ -208,9 +442,9 @@ public partial class SettingsWindow : Window
 
     private string StyleName => _settings.Style switch
     {
-        IslandStyle.Dashboard => "Hypr",
+        IslandStyle.Dashboard => "Hyprland",
         IslandStyle.Eclipse => "Eclipse",
-        _ => "Midnight",
+        _ => "Dynamic",
     };
 
     // Redraws the three style cards in their current colours, and the rows under them.

@@ -161,6 +161,19 @@ public static class Palette
     public static Color Faint(Color color, double opacity) =>
         Color.FromArgb((byte)Math.Round(255 * opacity), color.R, color.G, color.B);
 
+    // A body colour as it is painted: see-through when Glass is on, solid otherwise.
+    public static Color Body(AppSettings settings, Color color) =>
+        settings.Glass ? Faint(color, settings.GlassTint / 100.0) : color;
+
+    // A tile or pill that sits on a glass body. Painted like the body it would vanish into it, so
+    // it becomes its own frosted panel: a shade towards the text colour, and a little see-through.
+    public static Color Frost(AppSettings settings, Color panel, Color text) =>
+        settings.Glass ? Faint(Mix(panel, text, 0.14), 0.16 + 0.45 * settings.GlassTint / 100.0) : panel;
+
+    // The hairline around a frosted panel: light catching its edge. Invisible when Glass is off.
+    public static Color FrostEdge(AppSettings settings, Color text) =>
+        settings.Glass ? Faint(text, 0.16) : Colors.Transparent;
+
     private static double Luminance(Color color)
     {
         static double Linear(byte channel)

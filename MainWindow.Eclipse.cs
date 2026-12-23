@@ -18,7 +18,6 @@ public partial class MainWindow
     private readonly AppBarSpace _appBar = new();
     private readonly float[] _spectrumTargets = new float[AudioVisualizer.SpectrumCount];
     private readonly float[] _spectrumLevels = new float[AudioVisualizer.SpectrumCount];
-    private bool _fullscreenApp;
 
     private bool IsEclipse => _settings.Style == IslandStyle.Eclipse;
 
@@ -84,11 +83,7 @@ public partial class MainWindow
             if (_state != IslandState.Expanded) SetState(IslandState.Expanded);
         };
 
-        _appBar.FullscreenChanged += on =>
-        {
-            _fullscreenApp = on;
-            ShowOrHideEclipse();
-        };
+        _appBar.FullscreenChanged += _ => CheckFullscreen();
         _appBar.Moved += PlaceWindow;
         IsVisibleChanged += (_, _) => UpdateAppBar();
         Closed += (_, _) =>
@@ -117,22 +112,45 @@ public partial class MainWindow
 
     private void PlaceWindow()
     {
+        double scale = Screens.Scale;
+        double left = _screen.Bounds.X / scale;
+        double top = _screen.Bounds.Y / scale;
+        double width = _screen.Bounds.Width / scale;
+
         if (IsEclipse)
         {
-            double scale = _hwnd == IntPtr.Zero ? 1 : VisualTreeHelper.GetDpi(this).DpiScaleY;
             bool open = _state == IslandState.Expanded || _eclipseOpen.Value > 0.001;
 
-            Width = SystemParameters.PrimaryScreenWidth;
+            Width = width;
             Height = open ? EclipseView.OpenHeight : ClosedEclipseHeight;
-            Left = 0;
-            Top = _appBar.TopPixels / scale;
+            Left = left;
+            Top = _appBar.Reserved ? _appBar.TopPixels / scale : top;
         }
         else
         {
+            IslandPosition where = _settings.Position;
+            Island.HorizontalAlignment = where switch
+            {
+                IslandPosition.Left => HorizontalAlignment.Left,
+                IslandPosition.Right => HorizontalAlignment.Right,
+                _ => HorizontalAlignment.Center,
+            };
+            Island.Margin = where switch
+            {
+                IslandPosition.Left => new Thickness(EdgeGap, 0, 0, 0),
+                IslandPosition.Right => new Thickness(0, 0, EdgeGap, 0),
+                _ => default,
+            };
+
             Width = StandardWidth;
             Height = StandardHeight;
-            Left = (SystemParameters.PrimaryScreenWidth - StandardWidth) / 2;
-            Top = 0;
+            Left = where switch
+            {
+                IslandPosition.Left => left,
+                IslandPosition.Right => left + width - StandardWidth,
+                _ => left + (width - StandardWidth) / 2,
+            };
+            Top = top;
         }
     }
 
@@ -142,14 +160,13 @@ public partial class MainWindow
         if (want)
         {
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
-            _appBar.Reserve(_hwnd, (int)Math.Round(EclipseView.BarStripHeight * scale));
+            _appBar.Reserve(_hwnd, (int)Math.Round(EclipseView.BarStripHeight * scale), _screen.Bounds);
             if (_appBar.Reserved) MarkBarSpace(true);
         }
         else if (_hwnd != IntPtr.Zero)
         {
-            if (!_appBar.Reserved && File.Exists(BarSpaceMarker)) _appBar.Reserve(_hwnd, 1);
+            if (!_appBar.Reserved && File.Exists(BarSpaceMarker)) _appBar.Reserve(_hwnd, 1, _screen.Bounds);
             ReleaseBarSpace();
-            _fullscreenApp = false;
         }
 
         PlaceWindow();
@@ -178,7 +195,7 @@ public partial class MainWindow
     }
 
     private void ShowOrHideEclipse() =>
-        Eclipse.Visibility = IsEclipse && !_fullscreenApp ? Visibility.Visible : Visibility.Collapsed;
+        Eclipse.Visibility = IsEclipse ? Visibility.Visible : Visibility.Collapsed;
 
     private void ApplyEclipse()
     {

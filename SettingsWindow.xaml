@@ -190,6 +190,59 @@
             </Setter>
         </Style>
 
+        <Style x:Key="LevelSlider" TargetType="Slider">
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Border Height="4" CornerRadius="2" Background="#33FFFFFF" VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Grid Background="Transparent">
+                                                    <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                                            Background="{StaticResource AccentBrush}"/>
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Width="16" Height="16" Fill="White"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Sidebar entries. Tag holds the icon. -->
         <Style x:Key="NavItem" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{StaticResource DimTextBrush}"/>
@@ -404,6 +457,8 @@
                                      Content="Style" Checked="OnNavChecked"/>
                         <RadioButton x:Name="NavColors" Style="{StaticResource NavItem}" Tag="&#xE790;"
                                      Content="Colors" Checked="OnNavChecked"/>
+                        <RadioButton x:Name="NavPlacement" Style="{StaticResource NavItem}" Tag="&#xE7F4;"
+                                     Content="Placement" Checked="OnNavChecked"/>
                         <RadioButton x:Name="NavGeneral" Style="{StaticResource NavItem}" Tag="&#xE9E9;"
                                      Content="General" Checked="OnNavChecked"/>
                         <RadioButton x:Name="NavWeather" Style="{StaticResource NavItem}" Tag="&#xE753;"
@@ -433,20 +488,20 @@
                             </Grid.ColumnDefinitions>
 
                             <RadioButton x:Name="StyleClassic" Style="{StaticResource StyleCard}"
-                                         AutomationProperties.Name="Midnight" Checked="OnStyleChecked">
+                                         AutomationProperties.Name="Dynamic" Checked="OnStyleChecked">
                                 <StackPanel>
                                     <Border x:Name="PreviewClassic" Height="104"/>
-                                    <TextBlock Text="Midnight" FontSize="14" FontWeight="SemiBold" Margin="6,11,6,0"/>
+                                    <TextBlock Text="Dynamic" FontSize="14" FontWeight="SemiBold" Margin="6,11,6,0"/>
                                     <TextBlock Text="A notch with tabs for music, the calendar and the weather"
                                                Style="{StaticResource RowNote}" Margin="6,2,6,8"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="StyleDashboard" Grid.Column="2" Style="{StaticResource StyleCard}"
-                                         AutomationProperties.Name="Hypr" Checked="OnStyleChecked">
+                                         AutomationProperties.Name="Hyprland" Checked="OnStyleChecked">
                                 <StackPanel>
                                     <Border x:Name="PreviewDashboard" Height="104"/>
-                                    <TextBlock Text="Hypr" FontSize="14" FontWeight="SemiBold" Margin="6,11,6,0"/>
+                                    <TextBlock Text="Hyprland" FontSize="14" FontWeight="SemiBold" Margin="6,11,6,0"/>
                                     <TextBlock Text="A bar that opens into a dashboard of tiles"
                                                Style="{StaticResource RowNote}" Margin="6,2,6,8"/>
                                 </StackPanel>
@@ -476,6 +531,41 @@
                                     </StackPanel>
                                     <Button x:Name="CustomizeButton" Grid.Column="1" Style="{StaticResource PillButton}"
                                             Content="Customize" Click="OnCustomize"/>
+                                </Grid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid Margin="0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Glass"/>
+                                        <TextBlock Text="See-through, with whatever is behind the island blurred"
+                                                   Style="{StaticResource RowNote}"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="GlassToggle" Grid.Column="1" Style="{StaticResource Switch}"
+                                              AutomationProperties.Name="Glass"
+                                              Checked="OnGlassToggle" Unchecked="OnGlassToggle"/>
+                                </Grid>
+
+                                <Grid x:Name="GlassRow" Margin="0,0,0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="46"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="How much colour the glass keeps" Style="{StaticResource RowNote}"
+                                               Margin="0" VerticalAlignment="Center"/>
+                                    <Slider x:Name="GlassSlider" Grid.Column="1" Style="{StaticResource LevelSlider}"
+                                            Minimum="10" Maximum="90" SmallChange="5" LargeChange="5"
+                                            TickFrequency="5" IsSnapToTickEnabled="True"
+                                            AutomationProperties.Name="How much colour the glass keeps"
+                                            VerticalAlignment="Center" ValueChanged="OnGlassTintChanged"/>
+                                    <TextBlock x:Name="GlassValue" Grid.Column="2" Text="55%"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               Foreground="{StaticResource DimTextBrush}"/>
                                 </Grid>
 
                                 <Border Style="{StaticResource Divider}"/>
@@ -557,6 +647,131 @@
                                            Style="{StaticResource RowNote}" Margin="4,10,0,0"/>
                             </StackPanel>
                         </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PagePlacement" Visibility="Collapsed">
+                        <TextBlock Text="Placement" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Where the island sits, and how it gets out of your way."
+                                   Style="{StaticResource PageNote}"/>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid x:Name="PositionRow" Margin="0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Position"/>
+                                        <TextBlock x:Name="PositionNote" Style="{StaticResource RowNote}"
+                                                   Text="Which part of the top edge it hangs from"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" CornerRadius="10" Padding="2" Background="#12FFFFFF"
+                                            VerticalAlignment="Center">
+                                        <StackPanel x:Name="PositionPanel" Orientation="Horizontal">
+                                            <RadioButton x:Name="PositionLeft" GroupName="Position" Content="Left"
+                                                         Style="{StaticResource Segment}" Checked="OnPositionChecked"/>
+                                            <RadioButton x:Name="PositionCenter" GroupName="Position" Content="Center"
+                                                         Style="{StaticResource Segment}" Checked="OnPositionChecked"/>
+                                            <RadioButton x:Name="PositionRight" GroupName="Position" Content="Right"
+                                                         Style="{StaticResource Segment}" Checked="OnPositionChecked"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid Margin="0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Screen"/>
+                                        <TextBlock x:Name="ScreenNote" Style="{StaticResource RowNote}"
+                                                   Text="Which screen it lives on"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" CornerRadius="10" Padding="2" Background="#12FFFFFF"
+                                            VerticalAlignment="Center">
+                                        <StackPanel x:Name="ScreenPanel" Orientation="Horizontal"/>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="When a game or fullscreen app is open" Style="{StaticResource Label}"
+                                   Margin="2,22,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid Margin="0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="What the island does"/>
+                                        <TextBlock x:Name="RuleNote" Style="{StaticResource RowNote}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" CornerRadius="10" Padding="2" Background="#12FFFFFF"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="RuleNothing" GroupName="Rule" Content="Stay"
+                                                         Style="{StaticResource Segment}" Checked="OnRuleChecked"/>
+                                            <RadioButton x:Name="RuleFade" GroupName="Rule" Content="Fade"
+                                                         Style="{StaticResource Segment}" Checked="OnRuleChecked"/>
+                                            <RadioButton x:Name="RuleTuck" GroupName="Rule" Content="Tuck away"
+                                                         Style="{StaticResource Segment}" Checked="OnRuleChecked"/>
+                                            <RadioButton x:Name="RuleHide" GroupName="Rule" Content="Hide"
+                                                         Style="{StaticResource Segment}" Checked="OnRuleChecked"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid x:Name="FadeRow" Margin="0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="46"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="How solid it stays"/>
+                                        <TextBlock Text="Lower is easier to see through"
+                                                   Style="{StaticResource RowNote}"/>
+                                    </StackPanel>
+                                    <Slider x:Name="FadeSlider" Grid.Column="1" Style="{StaticResource LevelSlider}"
+                                            Minimum="10" Maximum="90" SmallChange="5" LargeChange="5"
+                                            TickFrequency="5" IsSnapToTickEnabled="True"
+                                            AutomationProperties.Name="How solid it stays"
+                                            VerticalAlignment="Center" ValueChanged="OnFadeChanged"/>
+                                    <TextBlock x:Name="FadeValue" Grid.Column="2" Text="35%"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               Foreground="{StaticResource DimTextBrush}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Keyboard shortcut" Style="{StaticResource Label}" Margin="2,22,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <Grid Margin="0,13">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Hide or bring back the island"/>
+                                    <TextBlock x:Name="ShortcutNote" Style="{StaticResource RowNote}"/>
+                                </StackPanel>
+                                <Button x:Name="ShortcutButton" Grid.Column="1" Style="{StaticResource PillButton}"
+                                        MinWidth="120" AutomationProperties.Name="Shortcut"
+                                        Click="OnShortcutButton" PreviewKeyDown="OnShortcutKeyDown"
+                                        LostKeyboardFocus="OnShortcutLostFocus"/>
+                                <Button x:Name="ShortcutOff" Grid.Column="2" Style="{StaticResource PillButton}"
+                                        Margin="8,0,0,0" Content="Turn off" Click="OnShortcutOff"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
 
                     <StackPanel x:Name="PageGeneral" Visibility="Collapsed">

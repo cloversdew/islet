@@ -73,6 +73,7 @@ public partial class DashboardView : UserControl
     public void ApplyTheme(DashTheme theme)
     {
         Paint.Set(Resources, "TileBrush", theme.Tile);
+        Paint.Set(Resources, "TileEdgeBrush", theme.TileEdge);
         Paint.Set(Resources, "WellBrush", theme.Well);
         Paint.Set(Resources, "DimBrush", theme.Dim);
         Paint.Set(Resources, "MintBrush", theme.Accent);

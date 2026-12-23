@@ -3,7 +3,7 @@ using System.Windows.Media;
 namespace DynamicIsland;
 
 public sealed record DashTheme(
-    Color Body, Color Tile, Color Well, Color Text, Color Dim, Color Faded, Color Accent, Color Ink, Color Bars)
+    Color Body, Color Tile, Color TileEdge, Color Well, Color Text, Color Dim, Color Faded, Color Accent, Color Ink, Color Bars)
 {
     public static DashTheme From(AppSettings settings)
     {
@@ -11,8 +11,9 @@ public sealed record DashTheme(
         Color Chosen(string key) => Palette.Get(settings, style, key);
 
         return new DashTheme(
-            Body: Chosen(Palette.Background),
-            Tile: Chosen(Palette.Surface),
+            Body: Palette.Body(settings, Chosen(Palette.Background)),
+            Tile: Palette.Frost(settings, Chosen(Palette.Surface), Chosen(Palette.Text)),
+            TileEdge: Palette.FrostEdge(settings, Chosen(Palette.Text)),
             Well: Chosen(Palette.Edge),
             Text: Chosen(Palette.Text),
             Dim: Chosen(Palette.Soft),

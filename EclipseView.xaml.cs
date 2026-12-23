@@ -65,9 +65,10 @@ public partial class EclipseView : UserControl
         const IslandStyle style = IslandStyle.Eclipse;
         Color Chosen(string key) => Palette.Get(settings, style, key);
 
-        Paint.Set(Resources, "EcBody", Chosen(Palette.Background));
-        Paint.Set(Resources, "EcPill", Chosen(Palette.Surface));
-        Paint.Set(Resources, "EcPillHover", Palette.Blend(settings, style, "#36355F", Palette.Surface, Palette.Text, 0.12));
+        Paint.Set(Resources, "EcBody", Palette.Body(settings, Chosen(Palette.Background)));
+        Paint.Set(Resources, "EcPill", Palette.Body(settings, Chosen(Palette.Surface)));
+        Paint.Set(Resources, "EcPillHover", Palette.Body(settings,
+            Palette.Blend(settings, style, "#36355F", Palette.Surface, Palette.Text, 0.12)));
         Paint.Set(Resources, "EcEdge", Chosen(Palette.Edge));
         Paint.Set(Resources, "EcText", Chosen(Palette.Text));
         Paint.Set(Resources, "EcDim", Chosen(Palette.Soft));

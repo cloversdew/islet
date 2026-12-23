@@ -15,8 +15,39 @@ public enum IslandStyle { Classic, Dashboard, Eclipse }
 [JsonConverter(typeof(JsonStringEnumConverter<UserStatus>))]
 public enum UserStatus { Online, Away, DoNotDisturb }
 
+[JsonConverter(typeof(JsonStringEnumConverter<IslandPosition>))]
+public enum IslandPosition { Left, Center, Right }
+
+[JsonConverter(typeof(JsonStringEnumConverter<FullscreenRule>))]
+public enum FullscreenRule { Nothing, Fade, Tuck, Hide }
+
 public sealed class AppSettings
 {
+    public const string DefaultShortcut = "Ctrl+Alt+F10";
+
+    public IslandPosition Position { get; set; } = IslandPosition.Center;
+
+    // The device name of the screen the island sits on. Null means the main screen.
+    public string? Screen { get; set; }
+
+    public FullscreenRule WhenFullscreen { get; set; } = FullscreenRule.Fade;
+
+    // How solid the island stays under the Fade rule, in percent.
+    public int FullscreenOpacity { get; set; } = 35;
+
+    // Glass: a see-through body with whatever is behind the island blurred.
+    public bool Glass { get; set; }
+
+    // How much of the body colour stays under Glass, in percent.
+    public int GlassTint { get; set; } = 55;
+
+    // Empty means no shortcut.
+    public string Shortcut { get; set; } = DefaultShortcut;
+
+    // True when Windows refused the shortcut, usually because another app holds it.
+    [JsonIgnore]
+    public bool ShortcutTaken { get; set; }
+
     public WeatherLocation? Location { get; set; }
 
     public TemperatureUnits Units { get; set; } = TemperatureUnits.Auto;
@@ -33,7 +64,15 @@ public sealed class AppSettings
 
     public Dictionary<string, Dictionary<string, string>> Colors { get; set; } = new();
 
+    // True while Settings is listening for a new shortcut, so that pressing the current one
+    // reaches the Settings window and does not hide the island.
+    [JsonIgnore]
+    public bool ShortcutPaused { get; set; }
+
     public event Action? Changed;
+
+    // Tells listeners something changed that is not kept in the file.
+    public void Notify() => Changed?.Invoke();
 
     public event Action? ColorsChanged;
 
@@ -64,6 +103,9 @@ public sealed class AppSettings
             {
                 AppSettings loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
                 loaded.Colors ??= new Dictionary<string, Dictionary<string, string>>();
+                loaded.Shortcut ??= "";
+                loaded.FullscreenOpacity = Math.Clamp(loaded.FullscreenOpacity, 10, 90);
+                loaded.GlassTint = Math.Clamp(loaded.GlassTint, 10, 90);
                 return loaded;
             }
         }

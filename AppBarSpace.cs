@@ -12,11 +12,11 @@ internal sealed class AppBarSpace
     private const uint ABE_TOP = 1;
     private const int ABN_POSCHANGED = 1;
     private const int ABN_FULLSCREENAPP = 2;
-    private const int SM_CXSCREEN = 0;
 
     private readonly uint _callback = RegisterWindowMessage("Islet.AppBar");
     private IntPtr _hwnd;
     private int _height;
+    private System.Windows.Int32Rect _screen;
     private bool _placing;
 
     public bool Reserved { get; private set; }
@@ -27,13 +27,15 @@ internal sealed class AppBarSpace
 
     public event Action? Moved;
 
-    public void Reserve(IntPtr hwnd, int heightPixels)
+    // screen is the whole screen the bar sits on, in pixels.
+    public void Reserve(IntPtr hwnd, int heightPixels, System.Windows.Int32Rect screen)
     {
         if (hwnd == IntPtr.Zero) return;
         if (Reserved && (hwnd != _hwnd)) Release();
 
         _hwnd = hwnd;
         _height = heightPixels;
+        _screen = screen;
 
         if (!Reserved)
         {
@@ -85,7 +87,13 @@ internal sealed class AppBarSpace
         {
             APPBARDATA data = NewData();
             data.uEdge = ABE_TOP;
-            data.rc = new RECT { Left = 0, Top = 0, Right = GetSystemMetrics(SM_CXSCREEN), Bottom = _height };
+            data.rc = new RECT
+            {
+                Left = _screen.X,
+                Top = _screen.Y,
+                Right = _screen.X + _screen.Width,
+                Bottom = _screen.Y + _height,
+            };
             SHAppBarMessage(ABM_QUERYPOS, ref data);
 
             data.rc.Bottom = data.rc.Top + _height;
@@ -129,7 +137,4 @@ internal sealed class AppBarSpace
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string name);
-
-    [DllImport("user32.dll")]
-    private static extern int GetSystemMetrics(int index);
 }
